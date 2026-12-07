@@ -50,7 +50,7 @@ int main() {
     printf(MAGENTA "====================================================\n" RESET);
     printf(CYAN    "       CYBERPUNK BLACKJACK 2077 // 霓虹 21 點       \n" RESET);
     printf(MAGENTA "====================================================\n" RESET);
-    printf(YELLOW  " [SYSTEM] 初始神經信用點: %d | 歷史最高連勝: %d\n" RESET, credits, maxStreak);
+    printf(YELLOW  " [SYSTEM] 初始籌碼: %d | 歷史最高連勝: %d\n" RESET, credits, maxStreak);
     printf("\n 按下 Enter 鍵連線至地下賭場主機...");
     fflush(stdout);
     clearInputBuffer();
@@ -65,7 +65,7 @@ int main() {
 
         // 1. 下注系統與防呆驗證
         while (1) {
-            printf(YELLOW "[USER_INPUT] 請輸入本局下注信用點 (1 ~ %d): " RESET, credits);
+            printf(YELLOW "[USER_INPUT] 請輸入本局下注籌碼 (1 ~ %d): " RESET, credits);
             fflush(stdout);
             if (scanf("%d", &bet) != 1) {
                 clearInputBuffer();
@@ -75,7 +75,7 @@ int main() {
             clearInputBuffer();
 
             if (bet <= 0 || bet > credits) {
-                printf(RED "[ERROR] 下注金額超出可用信用點範圍！\n" RESET);
+                printf(RED "[ERROR] 下注金額超出可用籌碼範圍！\n" RESET);
             } else {
                 break;
             }
@@ -157,30 +157,30 @@ int main() {
         // 6. 勝負結算與連勝存檔更新
         printf("\n------------------------------------------------------------\n");
         if (playerBusted) {
-            printf(RED "[SYSTEM OVERLOAD - BUSTED] 你的點數超過 21 點！損失 %d 信用點。\n" RESET, bet);
+            printf(RED "[SYSTEM OVERLOAD - BUSTED] 你的點數超過 21 點！損失 %d 籌碼。\n" RESET, bet);
             credits -= bet;
             currentStreak = 0;
         } else if (naturalBlackjack && dealerScore != 21) {
             int bonus = (int)(bet * 1.5);
-            printf(YELLOW "[CRITICAL BLACKJACK!] 起手 21 點！獲得 1.5 倍獎金 +%d 信用點！\n" RESET, bonus);
+            printf(YELLOW "[CRITICAL BLACKJACK!] 起手 21 點！獲得 1.5 倍獎金 +%d 籌碼！\n" RESET, bonus);
             credits += bonus;
             currentStreak++;
         } else if (dealerScore > 21) {
-            printf(GREEN "[DEALER OVERLOAD] Dealer_OS 爆牌！你贏得 %d 信用點！\n" RESET, bet);
+            printf(GREEN "[DEALER OVERLOAD] Dealer_OS 爆牌！你贏得 %d 籌碼！\n" RESET, bet);
             credits += bet;
             currentStreak++;
         } else if (playerScore > dealerScore) {
-            printf(GREEN "[ACCESS GRANTED - YOU WIN] %d 點擊敗莊家 %d 點！贏得 %d 信用點！\n" RESET,
+            printf(GREEN "[ACCESS GRANTED - YOU WIN] %d 點擊敗莊家 %d 點！贏得 %d 籌碼！\n" RESET,
                    playerScore, dealerScore, bet);
             credits += bet;
             currentStreak++;
         } else if (playerScore < dealerScore) {
-            printf(RED "[ACCESS DENIED - YOU LOSE] %d 點敗給莊家 %d 點。損失 %d 信用點。\n" RESET,
+            printf(RED "[ACCESS DENIED - YOU LOSE] %d 點敗給莊家 %d 點。損失 %d 籌碼。\n" RESET,
                    playerScore, dealerScore, bet);
             credits -= bet;
             currentStreak = 0;
         } else {
-            printf(CYAN "[SYSTEM DRAW - PUSH] 雙方同為 %d 點，退還下注信用點。\n" RESET, playerScore);
+            printf(CYAN "[SYSTEM DRAW - PUSH] 雙方同為 %d 點，退還下注籌碼。\n" RESET, playerScore);
         }
 
         if (currentStreak > maxStreak) {
@@ -192,7 +192,7 @@ int main() {
 
         // 7. 破產檢查與續玩詢問
         if (credits <= 0) {
-            printf(RED "\n[BANKRUPT] 神經信用點已歸零，系統強制斷開連線 (GAME OVER)。\n" RESET);
+            printf(RED "\n[BANKRUPT] 籌碼ㄒ已歸零，系統強制斷開連線 (GAME OVER)。\n" RESET);
             break;
         }
 
