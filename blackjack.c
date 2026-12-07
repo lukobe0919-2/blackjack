@@ -1,347 +1,369 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
-
-#ifdef _WIN32
-    #include <windows.h>
-    #define CLEAR_SCREEN() system("cls")
-    #define SLEEP_MS(ms) Sleep(ms)
-#else
-    #include <unistd.h>
-    #define CLEAR_SCREEN() printf("\033[2J\033[H")
-    #define SLEEP_MS(ms) usleep((ms) * 1000)
-#endif
-
-// 賽博龐克 ANSI 色彩控制碼
-#define RESET   "\033[0m"
-#define CYAN    "\033[1;36m"
-#define MAGENTA "\033[1;35m"
-#define YELLOW  "\033[1;33m"
-#define GREEN   "\033[1;32m"
-#define RED     "\033[1;31m"
-#define GRAY    "\033[1;30m"
-
-// 函式宣告
-void clearInputBuffer();
-int loadMaxStreak();
-void saveMaxStreak(int maxStreak);
-void initAndShuffle(int deck[]);
-int calculateScore(int hand[], int count);
-void playShuffleAnimation();
-void printCardRow(int hand[], int count, int hideSecondCard);
-void renderTable(int credits, int curStreak, int maxStreak, int bet,
-                 int dealerHand[], int dealerCount, int hideDealer,
-                 int playerHand[], int playerCount);
-
-int main() {
-    #ifdef _WIN32
-        system("chcp 65001 > nul");
-    #endif
-
-    srand((unsigned int)time(NULL));
-
-    int credits = 1000;
-    int currentStreak = 0;
-    int maxStreak = loadMaxStreak();
-    int deck[52];
-
-    CLEAR_SCREEN();
-    printf(MAGENTA "====================================================\n" RESET);
-    printf(CYAN    "       CYBERPUNK BLACKJACK 2077 // 霓虹 21 點       \n" RESET);
-    printf(MAGENTA "====================================================\n" RESET);
-    printf(YELLOW  " [SYSTEM] 初始籌碼: %d | 歷史最高連勝: %d\n" RESET, credits, maxStreak);
-    printf("\n 按下 Enter 鍵連線至地下賭場主機...");
-    fflush(stdout);
-    clearInputBuffer();
-
-    while (credits > 0) {
-        int bet = 0;
-        CLEAR_SCREEN();
-        printf(CYAN "╔══════════════════════════════════════════════════════════╗\n" RESET);
-        printf(CYAN "║" YELLOW "  CREDITS: %-6d  " MAGENTA "STREAK: %-3d  " GREEN "MAX STREAK: %-3d       " CYAN "║\n" RESET,
-               credits, currentStreak, maxStreak);
-        printf(CYAN "╚══════════════════════════════════════════════════════════╝\n\n" RESET);
-
-        // 1. 下注系統與防呆驗證
-        while (1) {
-            printf(YELLOW "[USER_INPUT] 請輸入本局下注籌碼 (1 ~ %d): " RESET, credits);
-            fflush(stdout);
-            if (scanf("%d", &bet) != 1) {
-                clearInputBuffer();
-                printf(RED "[ERROR] 無效指令，請輸入數字！\n" RESET);
-                continue;
-            }
-            clearInputBuffer();
-
-            if (bet <= 0 || bet > credits) {
-                printf(RED "[ERROR] 下注金額超出可用籌碼範圍！\n" RESET);
-            } else {
-                break;
-            }
-        }
-
-        // 2. 洗牌與動態演出
-        initAndShuffle(deck);
-        playShuffleAnimation();
-
-        int deckIndex = 0;
-        int playerHand[12], dealerHand[12];
-        int playerCount = 0, dealerCount = 0;
-
-        // 3. 逐張發牌動畫
-        playerHand[playerCount++] = deck[deckIndex++];
-        renderTable(credits, currentStreak, maxStreak, bet, dealerHand, dealerCount, 1, playerHand, playerCount);
-        SLEEP_MS(300);
-
-        dealerHand[dealerCount++] = deck[deckIndex++];
-        renderTable(credits, currentStreak, maxStreak, bet, dealerHand, dealerCount, 1, playerHand, playerCount);
-        SLEEP_MS(300);
-
-        playerHand[playerCount++] = deck[deckIndex++];
-        renderTable(credits, currentStreak, maxStreak, bet, dealerHand, dealerCount, 1, playerHand, playerCount);
-        SLEEP_MS(300);
-
-        dealerHand[dealerCount++] = deck[deckIndex++];
-        renderTable(credits, currentStreak, maxStreak, bet, dealerHand, dealerCount, 1, playerHand, playerCount);
-        SLEEP_MS(300);
-
-        int playerScore = calculateScore(playerHand, playerCount);
-        int playerBusted = 0;
-        int naturalBlackjack = (playerScore == 21);
-
-        // 4. 玩家決策回合
-        while (!naturalBlackjack && playerScore < 21) {
-            char choice;
-            printf(CYAN "\n[COMMAND] 選擇行動 -> [H] 要牌 (Hit) / [S] 停牌 (Stand): " RESET);
-            fflush(stdout);
-            if (scanf(" %c", &choice) != 1) {
-                clearInputBuffer();
-                continue;
-            }
-            clearInputBuffer();
-
-            if (choice == 'h' || choice == 'H') {
-                playerHand[playerCount++] = deck[deckIndex++];
-                playerScore = calculateScore(playerHand, playerCount);
-                renderTable(credits, currentStreak, maxStreak, bet, dealerHand, dealerCount, 1, playerHand, playerCount);
-                SLEEP_MS(350);
-
-                if (playerScore > 21) {
-                    playerBusted = 1;
-                    break;
-                }
-            } else if (choice == 's' || choice == 'S') {
-                break;
-            } else {
-                printf(RED "[ERROR] 未知指令，請輸入 H 或 S。\n" RESET);
-            }
-        }
-
-        // 5. 莊家 AI 回合
-        renderTable(credits, currentStreak, maxStreak, bet, dealerHand, dealerCount, 0, playerHand, playerCount);
-        SLEEP_MS(500);
-
-        int dealerScore = calculateScore(dealerHand, dealerCount);
-        if (!playerBusted && !naturalBlackjack) {
-            while (dealerScore < 17) {
-                printf(MAGENTA "\n[Dealer_OS] 點數未滿 17，執行強制補牌...\n" RESET);
-                fflush(stdout);
-                SLEEP_MS(600);
-                dealerHand[dealerCount++] = deck[deckIndex++];
-                dealerScore = calculateScore(dealerHand, dealerCount);
-                renderTable(credits, currentStreak, maxStreak, bet, dealerHand, dealerCount, 0, playerHand, playerCount);
-            }
-        }
-
-        // 6. 勝負結算與連勝存檔更新
-        printf("\n------------------------------------------------------------\n");
-        if (playerBusted) {
-            printf(RED "[SYSTEM OVERLOAD - BUSTED] 你的點數超過 21 點！損失 %d 籌碼。\n" RESET, bet);
-            credits -= bet;
-            currentStreak = 0;
-        } else if (naturalBlackjack && dealerScore != 21) {
-            int bonus = (int)(bet * 1.5);
-            printf(YELLOW "[CRITICAL BLACKJACK!] 起手 21 點！獲得 1.5 倍獎金 +%d 籌碼！\n" RESET, bonus);
-            credits += bonus;
-            currentStreak++;
-        } else if (dealerScore > 21) {
-            printf(GREEN "[DEALER OVERLOAD] Dealer_OS 爆牌！你贏得 %d 籌碼！\n" RESET, bet);
-            credits += bet;
-            currentStreak++;
-        } else if (playerScore > dealerScore) {
-            printf(GREEN "[ACCESS GRANTED - YOU WIN] %d 點擊敗莊家 %d 點！贏得 %d 籌碼！\n" RESET,
-                   playerScore, dealerScore, bet);
-            credits += bet;
-            currentStreak++;
-        } else if (playerScore < dealerScore) {
-            printf(RED "[ACCESS DENIED - YOU LOSE] %d 點敗給莊家 %d 點。損失 %d 籌碼。\n" RESET,
-                   playerScore, dealerScore, bet);
-            credits -= bet;
-            currentStreak = 0;
-        } else {
-            printf(CYAN "[SYSTEM DRAW - PUSH] 雙方同為 %d 點，退還下注籌碼。\n" RESET, playerScore);
-        }
-
-        if (currentStreak > maxStreak) {
-            maxStreak = currentStreak;
-            saveMaxStreak(maxStreak);
-            printf(YELLOW "[NEW RECORD!] 刷新歷史最高連勝紀錄：%d 連勝！(已寫入 record.txt)\n" RESET, maxStreak);
-        }
-        printf("------------------------------------------------------------\n");
-
-        // 7. 破產檢查與續玩詢問
-        if (credits <= 0) {
-            printf(RED "\n[BANKRUPT] 籌碼ㄒ已歸零，系統強制斷開連線 (GAME OVER)。\n" RESET);
-            break;
-        }
-
-        char again;
-        printf(YELLOW "\n是否繼續下一局？ [Y] 繼續 / [N] 離開並存檔: " RESET);
-        fflush(stdout);
-        if (scanf(" %c", &again) != 1) {
-            clearInputBuffer();
-            break;
-        }
-        clearInputBuffer();
-        if (again == 'n' || again == 'N') {
-            break;
-        }
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CYBERPUNK BLACKJACK 2077 // 霓虹 21 點</title>
+  <style>
+    :root {
+      --bg: #070812;
+      --panel: #0d1021;
+      --cyan: #00f3ff;
+      --magenta: #ff007f;
+      --yellow: #fcee0a;
+      --green: #00ff9d;
+      --red: #ff2a55;
+      --text: #e0f7fa;
     }
-
-    printf(CYAN "\n[SYSTEM] 戰績已同步，感謝遊玩 Cyberpunk Blackjack！\n" RESET);
-    return 0;
-}
-
-void clearInputBuffer() {
-    int c;
-    while ((c = getchar()) != '\n' && c != EOF);
-}
-
-int loadMaxStreak() {
-    FILE *fp = fopen("record.txt", "r");
-    int max = 0;
-    if (fp != NULL) {
-        if (fscanf(fp, "%d", &max) != 1) max = 0;
-        fclose(fp);
+    * { box-sizing: border-box; font-family: 'Courier New', Courier, monospace; }
+    body {
+      margin: 0; padding: 20px; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; align-items: center; min-height: 100vh;
+      background-image: radial-gradient(circle at 50% 0%, #1a0b2e 0%, var(--bg) 70%);
     }
-    return max;
-}
-
-void saveMaxStreak(int maxStreak) {
-    FILE *fp = fopen("record.txt", "w");
-    if (fp != NULL) {
-        fprintf(fp, "%d\n", maxStreak);
-        fclose(fp);
+    .container {
+      width: 100%; max-width: 760px; background: var(--panel);
+      border: 2px solid var(--cyan); border-radius: 8px; padding: 24px;
+      box-shadow: 0 0 25px rgba(0, 243, 255, 0.25), inset 0 0 15px rgba(0, 243, 255, 0.1);
     }
-}
-
-void initAndShuffle(int deck[]) {
-    for (int i = 0; i < 52; i++) deck[i] = i;
-    for (int i = 51; i > 0; i--) {
-        int j = rand() % (i + 1);
-        int temp = deck[i];
-        deck[i] = deck[j];
-        deck[j] = temp;
+    h1 {
+      text-align: center; margin: 0 0 16px; font-size: 1.6rem; letter-spacing: 2px;
+      color: var(--cyan); text-shadow: 0 0 10px var(--cyan);
+      border-bottom: 2px solid var(--magenta); padding-bottom: 12px;
     }
-}
-
-int calculateScore(int hand[], int count) {
-    int total = 0;
-    int aceCount = 0;
-
-    for (int i = 0; i < count; i++) {
-        int rank = hand[i] % 13;
-        if (rank == 0) {
-            total += 11;
-            aceCount++;
-        } else if (rank >= 10) {
-            total += 10;
-        } else {
-            total += (rank + 1);
-        }
+    .status-bar {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      background: rgba(0, 0, 0, 0.5); border: 1px solid var(--cyan);
+      padding: 12px 16px; border-radius: 4px; margin-bottom: 20px; font-weight: bold;
     }
+    .stat-max { color: var(--yellow); }
+    .stat-cur { color: var(--green); }
+    .stat-crd { color: var(--cyan); }
 
+    .table-zone {
+      border: 1px dashed rgba(0, 243, 255, 0.4); border-radius: 6px;
+      padding: 16px; margin-bottom: 16px; background: rgba(0, 0, 0, 0.3);
+    }
+    .zone-header {
+      display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: bold;
+    }
+    .dealer-title { color: var(--magenta); text-shadow: 0 0 6px var(--magenta); }
+    .player-title { color: var(--green); text-shadow: 0 0 6px var(--green); }
+
+    .cards-row { display: flex; flex-wrap: wrap; gap: 12px; min-height: 100px; align-items: center; }
+    .card {
+      width: 72px; height: 100px; border-radius: 6px; border: 2px solid var(--cyan);
+      background: #10162f; display: flex; flex-direction: column;
+      justify-content: space-between; padding: 8px; font-weight: bold; font-size: 1.2rem;
+      box-shadow: 0 0 10px rgba(0, 243, 255, 0.3); animation: popIn 0.25s ease-out;
+    }
+    .card.red { color: var(--red); border-color: var(--red); box-shadow: 0 0 10px rgba(255, 42, 85, 0.3); }
+    .card.cyan { color: var(--cyan); }
+    .card.hidden {
+      border-color: var(--magenta); color: var(--magenta); justify-content: center;
+      align-items: center; text-align: center; font-size: 0.9rem;
+      background: repeating-linear-gradient(45deg, #1a0b2e, #1a0b2e 8px, #10162f 8px, #10162f 16px);
+      box-shadow: 0 0 12px rgba(255, 0, 127, 0.4);
+    }
+    @keyframes popIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-top: 16px; }
+    input[type="number"] {
+      background: #05070e; border: 2px solid var(--yellow); color: var(--yellow);
+      padding: 10px 14px; font-size: 1rem; width: 140px; border-radius: 4px; outline: none;
+    }
+    button {
+      padding: 10px 20px; font-size: 1rem; font-weight: bold; cursor: pointer;
+      border-radius: 4px; border: 2px solid; background: transparent; transition: 0.2s;
+    }
+    .btn-bet { border-color: var(--yellow); color: var(--yellow); }
+    .btn-bet:hover { background: var(--yellow); color: #000; box-shadow: 0 0 15px var(--yellow); }
+    .btn-hit { border-color: var(--cyan); color: var(--cyan); }
+    .btn-hit:hover { background: var(--cyan); color: #000; box-shadow: 0 0 15px var(--cyan); }
+    .btn-stand { border-color: var(--magenta); color: var(--magenta); }
+    .btn-stand:hover { background: var(--magenta); color: #fff; box-shadow: 0 0 15px var(--magenta); }
+    .btn-next { border-color: var(--green); color: var(--green); }
+    .btn-next:hover { background: var(--green); color: #000; box-shadow: 0 0 15px var(--green); }
+
+    .log-box {
+      margin-top: 16px; padding: 12px; border-radius: 4px; text-align: center;
+      font-weight: bold; min-height: 46px; background: rgba(0, 0, 0, 0.6);
+      border-left: 4px solid var(--cyan);
+    }
+    .shuffle-bar { color: var(--yellow); letter-spacing: 1px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>CYBERPUNK BLACKJACK 2077</h1>
+
+  <div class="status-bar">
+    <span class="stat-max">[MAX STREAK: <span id="maxStreak">0</span>]</span>
+    <span class="stat-cur">[CURRENT STREAK: <span id="curStreak">0</span>]</span>
+    <span class="stat-crd">[籌碼: <span id="credits">1000</span>]</span>
+  </div>
+
+  <div class="table-zone">
+    <div class="zone-header">
+      <span class="dealer-title">&gt;&gt; Dealer_OS</span>
+      <span id="dealerScore" class="dealer-title">[點數: ???]</span>
+    </div>
+    <div class="cards-row" id="dealerCards"></div>
+  </div>
+
+  <div class="table-zone">
+    <div class="zone-header">
+      <span class="player-title">&gt;&gt; PLAYER</span>
+      <span id="playerScore" class="player-title">[點數: 0]</span>
+    </div>
+    <div class="cards-row" id="playerCards"></div>
+  </div>
+
+  <div class="log-box" id="logBox">[SYSTEM] 請輸入下注籌碼以啟動牌局。</div>
+
+  <div class="controls" id="betControls">
+    <input type="number" id="betInput" value="100" min="1">
+    <button class="btn-bet" onclick="startRound()">下注並發牌 (DEAL)</button>
+  </div>
+
+  <div class="controls" id="playControls" style="display:none;">
+    <button class="btn-hit" onclick="playerHit()">[H] 要牌 (HIT)</button>
+    <button class="btn-stand" onclick="playerStand()">[S] 停牌 (STAND)</button>
+  </div>
+
+  <div class="controls" id="nextControls" style="display:none;">
+    <button class="btn-next" onclick="resetForNextRound()">繼續下一局 (NEXT ROUND)</button>
+  </div>
+</div>
+
+<script>
+  const suits = ["♠", "♥", "♦", "♣"];
+  const ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  let credits = 1000;
+  let curStreak = 0;
+  let maxStreak = parseInt(localStorage.getItem("cyber_max_streak") || "0");
+  let currentBet = 0;
+  let deck = [];
+  let playerHand = [];
+  let dealerHand = [];
+  let isBusy = false;
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  function updateStatusUI() {
+    document.getElementById("credits").textContent = credits;
+    document.getElementById("curStreak").textContent = curStreak;
+    document.getElementById("maxStreak").textContent = maxStreak;
+  }
+
+  function setLog(msg, color = "var(--cyan)") {
+    const box = document.getElementById("logBox");
+    box.style.borderLeftColor = color;
+    box.style.color = color;
+    box.textContent = msg;
+  }
+
+  function initAndShuffle() {
+    deck = Array.from({ length: 52 }, (_, i) => i);
+    for (let i = 51; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+
+  function calculateScore(hand) {
+    let total = 0, aceCount = 0;
+    for (const card of hand) {
+      const r = card % 13;
+      if (r === 0) { total += 11; aceCount++; }
+      else if (r >= 10) { total += 10; }
+      else { total += r + 1; }
+    }
     while (total > 21 && aceCount > 0) {
-        total -= 10;
-        aceCount--;
+      total -= 10;
+      aceCount--;
     }
-
     return total;
-}
+  }
 
-void playShuffleAnimation() {
-    const char *glitchChars = "#$%&@*!?";
-    printf("\n");
-    for (int step = 0; step <= 10; step++) {
-        printf(MAGENTA "\r [SYSTEM] 正在加密洗牌 " CYAN "[" YELLOW);
-        for (int i = 0; i < 20; i++) {
-            if (i < step * 2) printf("█");
-            else printf("%c", glitchChars[rand() % 8]);
-        }
-        printf(CYAN "] %d%%" RESET, step * 10);
-        fflush(stdout);
-        SLEEP_MS(80);
+  function renderCards(elementId, hand, hideSecond = false) {
+    const container = document.getElementById(elementId);
+    container.innerHTML = "";
+    hand.forEach((card, idx) => {
+      const div = document.createElement("div");
+      if (idx === 1 && hideSecond) {
+        div.className = "card hidden";
+        div.innerHTML = "?<br>ENCR";
+      } else {
+        const s = Math.floor(card / 13);
+        const r = card % 13;
+        const isRed = (s === 1 || s === 2);
+        div.className = `card ${isRed ? "red" : "cyan"}`;
+        div.innerHTML = `<div>${ranks[r]}</div><div style="text-align:right">${suits[s]}</div>`;
+      }
+      container.appendChild(div);
+    });
+  }
+
+  async function playShuffleAnimation() {
+    const chars = "#$%&@*!?";
+    for (let step = 0; step <= 10; step++) {
+      let bar = "";
+      for (let i = 0; i < 16; i++) {
+        bar += (i < step * 1.6) ? "█" : chars[Math.floor(Math.random() * chars.length)];
+      }
+      setLog(`[SYSTEM] 正在加密洗牌 [${bar}] ${step * 10}%`, "var(--yellow)");
+      await sleep(70);
     }
-    printf("\n");
-}
+  }
 
-void printCardRow(int hand[], int count, int hideSecondCard) {
-    const char *suits[] = {"♠", "♥", "♦", "♣"};
-    const char *ranks[] = {"A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"};
-
-    if (count == 0) {
-        printf("\n\n\n");
-        return;
+  async function startRound() {
+    if (isBusy) return;
+    const betVal = parseInt(document.getElementById("betInput").value);
+    if (isNaN(betVal) || betVal <= 0 || betVal > credits) {
+      setLog(`[ERROR] 下注金額無效！請輸入 1 ~ ${credits} 之間的數字。`, "var(--red)");
+      return;
     }
 
-    for (int i = 0; i < count; i++) {
-        if (i == 1 && hideSecondCard) printf(MAGENTA "  ┌───────┐" RESET);
-        else printf(CYAN "  ┌───────┐" RESET);
-    }
-    printf("\n");
+    isBusy = true;
+    currentBet = betVal;
+    document.getElementById("betControls").style.display = "none";
+    document.getElementById("dealerCards").innerHTML = "";
+    document.getElementById("playerCards").innerHTML = "";
+    document.getElementById("dealerScore").textContent = "[點數: ???]";
+    document.getElementById("playerScore").textContent = "[點數: 0]";
 
-    for (int i = 0; i < count; i++) {
-        if (i == 1 && hideSecondCard) {
-            printf(MAGENTA "  │ ? ENCR│" RESET);
-        } else {
-            int s = hand[i] / 13;
-            int r = hand[i] % 13;
-            const char *suitColor = (s == 1 || s == 2) ? RED : CYAN;
-            printf(CYAN "  │" "%s%-2s  %s " CYAN "│" RESET, suitColor, ranks[r], suits[s]);
-        }
-    }
-    printf("\n");
+    initAndShuffle();
+    await playShuffleAnimation();
 
-    for (int i = 0; i < count; i++) {
-        if (i == 1 && hideSecondCard) printf(MAGENTA "  └───────┘" RESET);
-        else printf(CYAN "  └───────┘" RESET);
-    }
-    printf("\n");
-}
+    playerHand = [];
+    dealerHand = [];
+    setLog("[SYSTEM] 正在發牌...", "var(--cyan)");
 
-void renderTable(int credits, int curStreak, int maxStreak, int bet,
-                 int dealerHand[], int dealerCount, int hideDealer,
-                 int playerHand[], int playerCount) {
-    CLEAR_SCREEN();
-    printf(CYAN "╔══════════════════════════════════════════════════════════╗\n" RESET);
-    printf(CYAN "║" YELLOW " [MAX STREAK: %-2d]   " GREEN "[CURRENT STREAK: %-2d]   " CYAN "[CREDITS: %-5d] " CYAN "║\n" RESET,
-           maxStreak, curStreak, credits);
-    printf(CYAN "╠══════════════════════════════════════════════════════════╣\n" RESET);
+    playerHand.push(deck.pop());
+    renderCards("playerCards", playerHand);
+    document.getElementById("playerScore").textContent = `[點數: ${calculateScore(playerHand)}]`;
+    await sleep(300);
 
-    if (hideDealer) {
-        printf(MAGENTA "  >> Dealer_OS  [點數: ???]\n" RESET);
+    dealerHand.push(deck.pop());
+    renderCards("dealerCards", dealerHand, true);
+    await sleep(300);
+
+    playerHand.push(deck.pop());
+    renderCards("playerCards", playerHand);
+    const pScore = calculateScore(playerHand);
+    document.getElementById("playerScore").textContent = `[點數: ${pScore}]`;
+    await sleep(300);
+
+    dealerHand.push(deck.pop());
+    renderCards("dealerCards", dealerHand, true);
+    await sleep(300);
+
+    isBusy = false;
+    if (pScore === 21) {
+      await settleRound(true);
     } else {
-        printf(MAGENTA "  >> Dealer_OS  [點數: %d]\n" RESET, calculateScore(dealerHand, dealerCount));
+      setLog(`[COMMAND] 本局下注 ${currentBet} 籌碼，請選擇要牌或停牌。`, "var(--cyan)");
+      document.getElementById("playControls").style.display = "flex";
     }
-    printCardRow(dealerHand, dealerCount, hideDealer);
+  }
 
-    printf(GRAY "  ----------------------------------------------------------\n" RESET);
+  async function playerHit() {
+    if (isBusy) return;
+    isBusy = true;
+    playerHand.push(deck.pop());
+    renderCards("playerCards", playerHand);
+    const pScore = calculateScore(playerHand);
+    document.getElementById("playerScore").textContent = `[點數: ${pScore}]`;
+    await sleep(300);
+    isBusy = false;
 
-    printf(GREEN "  >> PLAYER     [點數: %d]   " YELLOW "[本局下注: %d CREDITS]\n" RESET,
-           calculateScore(playerHand, playerCount), bet);
-    printCardRow(playerHand, playerCount, 0);
+    if (pScore > 21) {
+      await settleRound(false, true);
+    } else if (pScore === 21) {
+      await playerStand();
+    }
+  }
 
-    printf(CYAN "╚══════════════════════════════════════════════════════════╝\n" RESET);
-    fflush(stdout);
-}
+  async function playerStand() {
+    if (isBusy) return;
+    isBusy = true;
+    document.getElementById("playControls").style.display = "none";
+    setLog("[Dealer_OS] 掀開加密底牌...", "var(--magenta)");
+    renderCards("dealerCards", dealerHand, false);
+    let dScore = calculateScore(dealerHand);
+    document.getElementById("dealerScore").textContent = `[點數: ${dScore}]`;
+    await sleep(600);
+
+    while (dScore < 17) {
+      setLog("[Dealer_OS] 點數未滿 17，執行強制補牌...", "var(--magenta)");
+      await sleep(600);
+      dealerHand.push(deck.pop());
+      renderCards("dealerCards", dealerHand, false);
+      dScore = calculateScore(dealerHand);
+      document.getElementById("dealerScore").textContent = `[點數: ${dScore}]`;
+    }
+    isBusy = false;
+    await settleRound(false, false);
+  }
+
+  async function settleRound(naturalBJ = false, playerBusted = false) {
+    document.getElementById("playControls").style.display = "none";
+    renderCards("dealerCards", dealerHand, false);
+    const pScore = calculateScore(playerHand);
+    const dScore = calculateScore(dealerHand);
+    document.getElementById("dealerScore").textContent = `[點數: ${dScore}]`;
+
+    if (playerBusted) {
+      credits -= currentBet;
+      curStreak = 0;
+      setLog(`[SYSTEM OVERLOAD - BUSTED] 爆牌！損失 ${currentBet} 籌碼。`, "var(--red)");
+    } else if (naturalBJ && dScore !== 21) {
+      const bonus = Math.floor(currentBet * 1.5);
+      credits += bonus;
+      curStreak++;
+      setLog(`[CRITICAL BLACKJACK!] 起手 21 點！獲得 1.5 倍獎金 +${bonus} 籌碼！`, "var(--yellow)");
+    } else if (dScore > 21) {
+      credits += currentBet;
+      curStreak++;
+      setLog(`[DEALER OVERLOAD] Dealer_OS 爆牌！你贏得 ${currentBet} 籌碼！`, "var(--green)");
+    } else if (pScore > dScore) {
+      credits += currentBet;
+      curStreak++;
+      setLog(`[ACCESS GRANTED - YOU WIN] ${pScore} 點擊敗莊家 ${dScore} 點！贏得 ${currentBet} 籌碼！`, "var(--green)");
+    } else if (pScore < dScore) {
+      credits -= currentBet;
+      curStreak = 0;
+      setLog(`[ACCESS DENIED - YOU LOSE] ${pScore} 點敗給莊家 ${dScore} 點。損失 ${currentBet} 籌碼。`, "var(--red)");
+    } else {
+      setLog(`[SYSTEM DRAW - PUSH] 雙方同為 ${pScore} 點，退還下注籌碼。`, "var(--cyan)");
+    }
+
+    if (curStreak > maxStreak) {
+      maxStreak = curStreak;
+      localStorage.setItem("cyber_max_streak", maxStreak);
+    }
+    updateStatusUI();
+
+    if (credits <= 0) {
+      setLog("[BANKRUPT] 籌碼已歸零 (GAME OVER)！重新整理網頁可重置遊戲。", "var(--red)");
+    } else {
+      document.getElementById("nextControls").style.display = "flex";
+    }
+  }
+
+  function resetForNextRound() {
+    document.getElementById("nextControls").style.display = "none";
+    document.getElementById("betControls").style.display = "flex";
+    document.getElementById("betInput").max = credits;
+    if (parseInt(document.getElementById("betInput").value) > credits) {
+      document.getElementById("betInput").value = credits;
+    }
+    setLog("[SYSTEM] 請輸入下一局下注籌碼。", "var(--cyan)");
+  }
+
+  updateStatusUI();
+</script>
+</body>
+</html>
