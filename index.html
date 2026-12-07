@@ -101,7 +101,7 @@
   <div class="status-bar">
     <span class="stat-max">[MAX STREAK: <span id="maxStreak">0</span>]</span>
     <span class="stat-cur">[CURRENT STREAK: <span id="curStreak">0</span>]</span>
-    <span class="stat-crd">[CREDITS: <span id="credits">1000</span>]</span>
+    <span class="stat-crd">[籌碼: <span id="credits">1000</span>]</span>
   </div>
 
   <div class="table-zone">
@@ -120,7 +120,7 @@
     <div class="cards-row" id="playerCards"></div>
   </div>
 
-  <div class="log-box" id="logBox">[SYSTEM] 請輸入下注信用點以啟動牌局。</div>
+  <div class="log-box" id="logBox">[SYSTEM] 請輸入下注籌碼以啟動牌局。</div>
 
   <div class="controls" id="betControls">
     <input type="number" id="betInput" value="100" min="1">
@@ -264,7 +264,7 @@
     if (pScore === 21) {
       await settleRound(true);
     } else {
-      setLog(`[COMMAND] 本局下注 ${currentBet} 信用點，請選擇要牌或停牌。`, "var(--cyan)");
+      setLog(`[COMMAND] 本局下注 ${currentBet} 籌碼，請選擇要牌或停牌。`, "var(--cyan)");
       document.getElementById("playControls").style.display = "flex";
     }
   }
@@ -318,26 +318,26 @@
     if (playerBusted) {
       credits -= currentBet;
       curStreak = 0;
-      setLog(`[SYSTEM OVERLOAD - BUSTED] 爆牌！損失 ${currentBet} 信用點。`, "var(--red)");
+      setLog(`[SYSTEM OVERLOAD - BUSTED] 爆牌！損失 ${currentBet} 籌碼。`, "var(--red)");
     } else if (naturalBJ && dScore !== 21) {
       const bonus = Math.floor(currentBet * 1.5);
       credits += bonus;
       curStreak++;
-      setLog(`[CRITICAL BLACKJACK!] 起手 21 點！獲得 1.5 倍獎金 +${bonus} 信用點！`, "var(--yellow)");
+      setLog(`[CRITICAL BLACKJACK!] 起手 21 點！獲得 1.5 倍獎金 +${bonus} 籌碼！`, "var(--yellow)");
     } else if (dScore > 21) {
       credits += currentBet;
       curStreak++;
-      setLog(`[DEALER OVERLOAD] Dealer_OS 爆牌！你贏得 ${currentBet} 信用點！`, "var(--green)");
+      setLog(`[DEALER OVERLOAD] Dealer_OS 爆牌！你贏得 ${currentBet} 籌碼！`, "var(--green)");
     } else if (pScore > dScore) {
       credits += currentBet;
       curStreak++;
-      setLog(`[ACCESS GRANTED - YOU WIN] ${pScore} 點擊敗莊家 ${dScore} 點！贏得 ${currentBet} 信用點！`, "var(--green)");
+      setLog(`[ACCESS GRANTED - YOU WIN] ${pScore} 點擊敗莊家 ${dScore} 點！贏得 ${currentBet} 籌碼！`, "var(--green)");
     } else if (pScore < dScore) {
       credits -= currentBet;
       curStreak = 0;
-      setLog(`[ACCESS DENIED - YOU LOSE] ${pScore} 點敗給莊家 ${dScore} 點。損失 ${currentBet} 信用點。`, "var(--red)");
+      setLog(`[ACCESS DENIED - YOU LOSE] ${pScore} 點敗給莊家 ${dScore} 點。損失 ${currentBet} 籌碼。`, "var(--red)");
     } else {
-      setLog(`[SYSTEM DRAW - PUSH] 雙方同為 ${pScore} 點，退還下注信用點。`, "var(--cyan)");
+      setLog(`[SYSTEM DRAW - PUSH] 雙方同為 ${pScore} 點，退還下注籌碼。`, "var(--cyan)");
     }
 
     if (curStreak > maxStreak) {
@@ -347,7 +347,7 @@
     updateStatusUI();
 
     if (credits <= 0) {
-      setLog("[BANKRUPT] 信用點已歸零 (GAME OVER)！重新整理網頁可重置遊戲。", "var(--red)");
+      setLog("[BANKRUPT] 籌碼已歸零 (GAME OVER)！重新整理網頁可重置遊戲。", "var(--red)");
     } else {
       document.getElementById("nextControls").style.display = "flex";
     }
@@ -360,7 +360,7 @@
     if (parseInt(document.getElementById("betInput").value) > credits) {
       document.getElementById("betInput").value = credits;
     }
-    setLog("[SYSTEM] 請輸入下一局下注信用點。", "var(--cyan)");
+    setLog("[SYSTEM] 請輸入下一局下注籌碼。", "var(--cyan)");
   }
 
   updateStatusUI();
